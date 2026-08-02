@@ -10,6 +10,10 @@ import {
   assembleBoard,
   isLocalColumn,
   resolveCsNumber,
+  gitOwnedCsNumbers,
+  findOwnershipViolations,
+  pullRequestUrl,
+  GITHUB_REPO_SLUG,
   REVIEW_COLUMN_ID,
   BOARD_SCHEMA_VERSION,
   type KanbanBoard,
@@ -250,6 +254,66 @@ describe("assembleBoard", () => {
     expect(done.columnId).toBe("done");           // git owns position
     expect(done.checklist).toHaveLength(1);        // annotations flow in
     expect(done.comments[0].text).toBe("planning note");
+  });
+});
+
+describe("gitOwnedCsNumbers / findOwnershipViolations (phase C enforcement)", () => {
+  const mk = (id: string, col: string, cs: string) =>
+    migrateBoard({ version: 2, lastUpdated: "x", columns: [], cards: [v1Card({ id, columnId: col, csNumber: cs })] }).cards[0];
+  const gitBoard = (cards: KanbanCard[]) =>
+    migrateBoard({ version: 2, lastUpdated: "x", columns: [], cards }) as KanbanBoard;
+
+  it("owns merged cards and open-PR cards, not local ones", () => {
+    const owned = gitOwnedCsNumbers(
+      gitBoard([mk("a", "done", "CS-73"), mk("b", "backlog", "CS-90")]),
+      [{ csNumber: "CS-76", prNumber: 37, title: "..." }]
+    );
+    expect([...owned].sort()).toEqual(["CS-73", "CS-76"]);
+  });
+
+  it("flags a local-column card whose CS is already git-owned", () => {
+    // the corruption path: a stale tab re-submits CS-73 as if it were backlog
+    const owned = new Set(["CS-73"]);
+    expect(findOwnershipViolations([mk("a", "backlog", "CS-73")], owned)).toEqual(["CS-73"]);
+  });
+
+  it("allows genuinely local cards through", () => {
+    const owned = new Set(["CS-73"]);
+    const cards = [mk("a", "backlog", "CS-90"), mk("b", "in-progress", "CS-91")];
+    expect(findOwnershipViolations(cards, owned)).toEqual([]);
+  });
+
+  it("does not flag the git-owned cards themselves (they ride along on every save)", () => {
+    // the client posts the whole assembled board; done/review cards are not
+    // writes — only a LOCAL column claim on an owned CS is a violation.
+    const owned = new Set(["CS-73", "CS-76"]);
+    const cards = [mk("a", "done", "CS-73"), mk("b", "review", "CS-76")];
+    expect(findOwnershipViolations(cards, owned)).toEqual([]);
+  });
+
+  it("reports each offending CS once", () => {
+    const owned = new Set(["CS-73"]);
+    const cards = [mk("a", "backlog", "CS-73"), mk("b", "in-progress", "CS-73")];
+    expect(findOwnershipViolations(cards, owned)).toEqual(["CS-73"]);
+  });
+
+  it("matches regardless of suffix case — a mismatched card can't slip past", () => {
+    // the board file writes "CS-37b"; a PR title may say "CS-37B"
+    const owned = gitOwnedCsNumbers(gitBoard([mk("a", "done", "CS-37b")]));
+    expect(findOwnershipViolations([mk("b", "backlog", "CS-37B")], owned)).toEqual(["CS-37B"]);
+  });
+
+  it("ignores blank CS numbers on both sides", () => {
+    const owned = gitOwnedCsNumbers(gitBoard([mk("a", "done", "")]));
+    expect(owned.has("")).toBe(false);
+    expect(findOwnershipViolations([mk("b", "backlog", "")], owned)).toEqual([]);
+  });
+});
+
+describe("pullRequestUrl", () => {
+  it("builds the PR link from the single repo-slug source", () => {
+    expect(pullRequestUrl(37)).toBe(`https://github.com/${GITHUB_REPO_SLUG}/pull/37`);
+    expect(GITHUB_REPO_SLUG).toBe("limiarcore/Lyfx"); // repo lives in the org
   });
 });
 

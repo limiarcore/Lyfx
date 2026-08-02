@@ -171,6 +171,16 @@ export function isLocalColumn(columnId: string): columnId is LocalColumnId {
   return (LOCAL_COLUMN_IDS as readonly string[]).includes(columnId);
 }
 
+/** The GitHub repository this board mirrors. Single source for both the API
+ *  client (lib/roadmap-github.ts) and the PR links rendered on cards, so a
+ *  repo transfer is a one-line change. */
+export const GITHUB_REPO_SLUG = "limiarcore/Lyfx";
+
+/** Web URL of a pull request on the board's repository. */
+export function pullRequestUrl(prNumber: number): string {
+  return `https://github.com/${GITHUB_REPO_SLUG}/pull/${prNumber}`;
+}
+
 /** CS-76 (phase B): the synthetic column projected from open PRs. GitHub-owned
  *  and read-only — it exists only in the assembled view, never in storage. */
 export const REVIEW_COLUMN_ID = "review";
@@ -254,6 +264,50 @@ export function assembleBoard(
     columns,
     cards: [...local, ...reviewCards, ...doneCards],
   };
+}
+
+/**
+ * CS-76 (phase C) — server-side ownership check.
+ *
+ * Returns the CS numbers in `cards` that claim a local (editable) column while
+ * GitHub already owns them. The UI locks these cards, but the lock is cosmetic
+ * on its own: a stale tab, a replayed action, or a crafted payload can still
+ * submit one. Persisting it would overwrite the card's annotation satellite
+ * with pre-promotion data, silently corrupting the record of merged work.
+ *
+ * `gitOwned` is the authoritative set (done cards + open-PR cards) computed by
+ * the server from GitHub — never from the submitted payload.
+ */
+export function findOwnershipViolations(cards: KanbanCard[], gitOwned: Set<string>): string[] {
+  const violations = new Set<string>();
+  for (const c of cards) {
+    const cs = normalizeCs(c.csNumber);
+    if (isLocalColumn(c.columnId) && cs && gitOwned.has(cs)) {
+      violations.add(c.csNumber.trim());
+    }
+  }
+  return [...violations];
+}
+
+/** The set of CS numbers GitHub owns: everything merged (`done`) plus
+ *  everything sitting in an open PR. These are locked against local writes.
+ *  Keys are normalized — board files and PR titles disagree on suffix case
+ *  ("CS-37b" vs "CS-37B"), and an exact match would let a write slip past. */
+export function gitOwnedCsNumbers(gitBoard: KanbanBoard, openPRs: OpenPRRef[] = []): Set<string> {
+  const owned = new Set<string>();
+  for (const c of gitBoard.cards) {
+    if (c.columnId === "done" && c.csNumber) owned.add(normalizeCs(c.csNumber));
+  }
+  for (const pr of openPRs) {
+    if (pr.csNumber) owned.add(normalizeCs(pr.csNumber));
+  }
+  owned.delete("");
+  return owned;
+}
+
+/** Canonical comparison key for a CS number — case- and whitespace-insensitive. */
+function normalizeCs(cs: string): string {
+  return (cs ?? "").trim().toUpperCase();
 }
 
 /** Splices a local satellite's annotations onto a git-owned card (decision

@@ -73,29 +73,45 @@ Each stage also moves the work's card on the Studio roadmap — see Roadmap boar
 
 ## Roadmap board discipline (source of demands)
 
-**Why this section exists:** the Studio Kanban (`docs/cs-board.json`) is the owner's single view of what's planned, in flight, and done. It drifted — real executions shipped with no card, and finished cards (CS-59, CS-49) were never moved out of Backlog — so the board stopped reflecting reality. This binds the board to the pipeline so it stays live.
+**Why this section exists:** the Studio roadmap is the owner's single view of what's planned, in flight, and done. It drifted — real executions shipped with no card, finished cards were never moved out of Backlog, and the board and git disagreed. CS-76 rebuilt it as a **dual-source board** so drift is structurally impossible; this section states the resulting contract.
+
+### The two sources (CS-76)
+
+The board has one governing principle: **editable = not yet in a PR. From the PR onward, git owns it and it is locked.**
+
+| Column | Source of truth | Origin tag | Writable? |
+|--------|-----------------|-----------|-----------|
+| Backlog / Bloqueado / Em andamento | **Postgres** (`RoadmapCard`, the dev/3000 database) | 🔵 `local` | Yes — owner and NEO both plan here |
+| **Revisão** | **GitHub** — projected from open PRs | 🟢 `github` | No |
+| Concluídas | **GitHub** — `docs/cs-board.json` on `origin/main` | 🟢 `github` | No |
+
+- Reads come from GitHub live (60s cache); if GitHub is unreachable the board falls back to the committed file and shows an **offline** banner.
+- The lock is enforced **server-side** (`saveKanbanBoard` refuses any local-column write on a CS that GitHub owns), not just in the UI — a stale tab cannot corrupt a merged card's record.
+- `docs/cs-board.json` is now the **done archive only**, written exclusively by `roadmap-sync.yml`. **NEO never hand-edits it**, and the Studio UI never rewrites it. Two writers fighting over one file was the original drift.
 
 ### Every unit of work is a card
 
 - **No work without a card.** Before starting anything — a planned CS, a bug found in passing, a feature asked for mid-chat — there must be a card for it. If none exists, NEO creates one in **Backlog** first (execution-grade spec: objetivo / escopo / refs / aceite).
+- Cards are created in the **local layer** (Postgres). This is planning input: it produces no commit, and the owner and NEO edit it on equal terms.
 - Ad-hoc work is not exempt. "Small" fixes and UI tweaks get a card too.
 
-### The card's column tracks the pipeline stage — updated in the same session
+### The card's column tracks the pipeline stage
 
 | Pipeline stage | Board move | Who / how |
 |----------------|-----------|-----------|
-| E3 — branch created | Backlog → **Em andamento** (`startedAt`) | NEO, inside the work's PR |
-| E6 — PR merged | Em andamento → **Concluídas** (`commitHash` = merge SHA) | **Automatic** — `.github/workflows/roadmap-sync.yml` |
+| E3 — branch created | Backlog → **Em andamento** | NEO, in the local layer (no commit) |
+| E6 — PR opened | Em andamento → **Revisão** (`prNumber`) | **Automatic** — projected from the open PR |
+| E6 — PR merged | Revisão → **Concluídas** (`commitHash`, `prNumber`) | **Automatic** — `roadmap-sync.yml` |
 | E7 — release tagged | (already Done) | NEO stamps `version` = the tag |
 
-- **The E6 move is automated.** On PR merge, `roadmap-sync.yml` resolves the CS number from the PR title (`CS-NN`) or the branch (`feature/NN-…`), moves that card to Concluídas, stamps the merge SHA, and commits the board to `main`. So the roadmap tracks git completion with no manual step. For the automation to fire, **the PR title or branch must carry the CS number.**
-- The `Em andamento` move (E3) rides **inside the work's PR** (same diff), so merged `main` reflects reality and the owner sees live what's being executed. The card lands in the PR as `Em andamento`; the merge promotes it to Concluídas automatically.
-- **`version` is stamped only at release** — never before a matching git tag exists (see Versioning authority). A merged-but-unreleased card sits in Concluídas with an empty version until E7.
+- **Both E6 moves are automatic.** Opening the PR projects the card into Revisão; merging promotes it into the git board. `roadmap-sync.yml` resolves the CS number from the PR title (`CS-NN`) or branch (`feature/NN-…`) — so **the PR title or branch must carry the CS number**, or neither automation fires.
+- **Promotion creates the card when needed.** A card planned only in Postgres has no git row; on merge the Action creates it. The Postgres row survives as an **annotation satellite** — its checklist and comments are spliced onto the locked card, read-only.
+- **`version` is stamped only at release** — never before a matching git tag exists (see Versioning authority). A merged-but-unreleased card sits in Concluídas under **"Em aberto"** with an empty version until E7.
 
 ### Reconciliation
 
-- At E7, and whenever the board looks stale, reconcile `docs/cs-board.json` against git reality: every merged PR has a Done card; no Done card carries a version without a tag.
-- The board is edited in two places (NEO via git, the owner via the Studio UI). NEO always works from the latest `main` and treats the owner's Studio changes as authoritative demand input — when they conflict, ask.
+- Drift between board and git is now structural rather than manual: Concluídas *is* `origin/main`. Reconciliation at E7 is reduced to one check — no Done card carries a `version` without a matching tag.
+- The local layer is edited by both NEO and the owner. NEO treats the owner's Studio changes as authoritative demand input — when they conflict, ask.
 
 ---
 
@@ -200,7 +216,7 @@ Agent NEO opens PRs using `gh pr create` with the standard template. The user re
 
 All merges must happen via Pull Request — no direct pushes to any permanent branch.
 
-**Solo projects (e.g. Lyfx):** self-review + merge allowed after Agent Smith QA approval.
+**Solo projects (e.g. Lyfx):** self-review + merge allowed after Agent Smith QA approval. Lyfx lives in the `limiarcore` organization but is still a solo project — org ownership alone does not impose the two-approval rule below.
 
 **Team projects (e.g. Limiar Core — GitHub Flow):**
 - PR flows from `feature/` or `fix/` branch directly to `main` (production)
@@ -263,7 +279,8 @@ Examples: `feature/km-saved-locations`, `fix/auth-session-expiry`, `feature/42-p
 - `docs/DOC-INDEX.md` must be updated on every release
 - **Git tags are the only source of truth for released versions.** The Kanban `version` field is a target, not a fact, until a matching tag exists (see Versioning authority).
 - **Releases are never left to accumulate silently.** After every merge, NEO reports release drift and proposes a release when the batch delivers user-facing capability (see Versioning authority).
-- **No work without a roadmap card, and the card's column tracks the pipeline stage** — created in Backlog, moved to Em andamento at branch start, to Concluídas at merge, synchronously (see Roadmap board discipline).
+- **No work without a roadmap card, and the card's column tracks the pipeline stage** — created in Backlog (local layer), moved to Em andamento at branch start; Revisão and Concluídas are reached automatically by opening and merging the PR (see Roadmap board discipline).
+- **Never hand-edit `docs/cs-board.json`.** It is the done archive, written only by `roadmap-sync.yml`. Planning happens in the local (Postgres) layer.
 
 ---
 

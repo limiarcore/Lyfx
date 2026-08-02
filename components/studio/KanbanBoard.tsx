@@ -5,7 +5,7 @@ import { saveKanbanBoard, setAppConfig } from "@/app/studio/actions";
 import type { KanbanBoard, KanbanCard, KanbanColumn } from "@/app/studio/actions";
 // Pure helpers come straight from lib (a "use server" barrel only re-exports
 // async functions and types, so client-side helpers can't route through it).
-import { withActivity, groupByRelease, daysUntil, isLocalColumn } from "@/lib/kanban";
+import { withActivity, groupByRelease, daysUntil, isLocalColumn, pullRequestUrl } from "@/lib/kanban";
 import {
   IconX, IconPlus, IconGripVertical, IconCheck, IconBrandGit,
   IconCalendar, IconTag, IconTrash, IconLoader2,
@@ -199,7 +199,7 @@ function KanbanCardItem({
             {/* CS-76: PR reference — links straight to the pull request */}
             {card.prNumber != null && (
               <a
-                href={`https://github.com/RudneyForti/Lyfx/pull/${card.prNumber}`}
+                href={pullRequestUrl(card.prNumber)}
                 target="_blank" rel="noreferrer"
                 onClick={e => e.stopPropagation()}
                 style={{
@@ -1062,6 +1062,7 @@ export function KanbanBoard({ initialBoard, initialAssisted = true }: { initialB
   const [dragCardId, setDragCardId] = useState<string | null>(null);
   const [dragOverCol, setDragOverCol] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [colSort, setColSort] = useState<Record<string, "asc" | "desc">>({
     "backlog":     "asc",
     "in-progress": "asc",
@@ -1106,8 +1107,17 @@ export function KanbanBoard({ initialBoard, initialAssisted = true }: { initialB
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(async () => {
       setSaving(true);
-      await saveKanbanBoard(next);
-      setSaving(false);
+      try {
+        await saveKanbanBoard(next);
+        setSaveError(null);
+      } catch (e) {
+        // CS-76 phase C: the server refuses writes to git-owned cards. The
+        // optimistic state is now a lie — surface it and let the user reload
+        // rather than leaving a change that was never persisted.
+        setSaveError(e instanceof Error ? e.message : "Falha ao salvar o roadmap.");
+      } finally {
+        setSaving(false);
+      }
     }, 800);
   }
 
@@ -1251,6 +1261,29 @@ export function KanbanBoard({ initialBoard, initialAssisted = true }: { initialB
               salvando…
             </span>}
           </p>
+          {/* CS-76 phase C: the server refused the write — the on-screen state
+              is not what was persisted, so say so and offer a reload. */}
+          {saveError && (
+            <p style={{
+              margin: "8px 0 0 0", fontSize: 11, fontWeight: 500, lineHeight: 1.5,
+              color: "#f87171", background: "rgba(248,113,113,0.10)",
+              border: "1px solid rgba(248,113,113,0.4)",
+              padding: "7px 10px", borderRadius: 7, maxWidth: 620,
+            }}>
+              <IconAlertTriangle size={11} style={{ display: "inline", verticalAlign: "-1px", marginRight: 4 }} />
+              {saveError}
+              <button
+                onClick={() => window.location.reload()}
+                style={{
+                  marginLeft: 8, background: "none", border: "none", padding: 0,
+                  color: "#f87171", textDecoration: "underline", cursor: "pointer",
+                  fontSize: 11, fontWeight: 600,
+                }}
+              >
+                recarregar
+              </button>
+            </p>
+          )}
         </div>
 
         {/* CS-72: assisted (read-only) mode toggle */}
