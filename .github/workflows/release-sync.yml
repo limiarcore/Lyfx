@@ -1,0 +1,58 @@
+name: Release sync on tag
+
+# Closes the "Em aberto" bucket when a release is cut: on a `v*` tag push, every
+# merged-but-unreleased card that the tag actually contains gets stamped with
+# that version, so the Studio roadmap groups it under the release with no manual
+# step (companion to roadmap-sync.yml, which handles the merge transition).
+#
+# Runs on a GitHub-hosted runner and pushes a board-only commit to main. That
+# push does not re-trigger CI (runs on pull_request), this workflow (runs on
+# tags), or the deploy (runs on tag push) — no loop.
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to stamp (e.g. v1.16.0)"
+        required: true
+        type: string
+
+jobs:
+  stamp-release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          # Full history + tags: the script verifies containment with
+          # `git merge-base --is-ancestor`, which needs the real graph.
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Fetch tags
+        run: git fetch --tags --force
+
+      - name: Stamp the release onto the cards it shipped
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: node scripts/roadmap-stamp-release.mjs "$TAG"
+
+      - name: Commit if the board changed
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          if git diff --quiet -- docs/cs-board.json; then
+            echo "No card stamped — nothing to commit."
+          else
+            git config user.name  "lyfx-roadmap-bot"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add docs/cs-board.json
+            git commit -m "chore(roadmap): stamp $TAG on the released cards [skip ci]"
+            git push origin HEAD:main
+          fi

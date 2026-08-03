@@ -102,11 +102,11 @@ The board has one governing principle: **editable = not yet in a PR. From the PR
 | E3 — branch created | Backlog → **Em andamento** | NEO, in the local layer (no commit) |
 | E6 — PR opened | Em andamento → **Revisão** (`prNumber`) | **Automatic** — projected from the open PR |
 | E6 — PR merged | Revisão → **Concluídas** (`commitHash`, `prNumber`) | **Automatic** — `roadmap-sync.yml` |
-| E7 — release tagged | (already Done) | NEO stamps `version` = the tag |
+| E7 — release tagged | "Em aberto" → **release group** (`version`) | **Automatic** — `release-sync.yml` |
 
 - **Both E6 moves are automatic.** Opening the PR projects the card into Revisão; merging promotes it into the git board. `roadmap-sync.yml` resolves the CS number from the PR title (`CS-NN`) or branch (`feature/NN-…`) — so **the PR title or branch must carry the CS number**, or neither automation fires.
 - **Promotion creates the card when needed.** A card planned only in Postgres has no git row; on merge the Action creates it. The Postgres row survives as an **annotation satellite** — its checklist and comments are spliced onto the locked card, read-only.
-- **`version` is stamped only at release** — never before a matching git tag exists (see Versioning authority). A merged-but-unreleased card sits in Concluídas under **"Em aberto"** with an empty version until E7.
+- **`version` is stamped only at release, and stamping is automatic.** Pushing a `v*` tag fires `release-sync.yml`, which stamps that version on every merged-but-unreleased card **the tag actually contains** (verified with `git merge-base --is-ancestor`). Work merged after the tag was cut stays in **"Em aberto"** for the next release. Cards with no `commitHash` are never guessed at. NEO does not hand-stamp versions; a phantom version is now structurally impossible (see Versioning authority).
 
 ### Reconciliation
 
@@ -323,7 +323,7 @@ Before tagging `main`, run in this order:
 6. Update affected sections in `docs/FEATURES.md`
 7. If the batch includes a new feature → update `docs/QA-TEST-PLAN.md`
 8. Update `docs/DOC-INDEX.md`
-9. Merge the bump PR → tag `main` → push the tag (`git push origin --tags`)
+9. Merge the bump PR → tag `main` → push the tag (`git push origin --tags`). The push fires `release-sync.yml`, which stamps `version` on the cards the tag contains — no manual stamping.
 10. Deploy is **automatic on tag push**: `.github/workflows/deploy-prod.yml` runs on the self-hosted runner (`lyfx-prod`), checks the tag out in `lyfx-production/`, rebuilds the image, and recreates the containers — the `migrate` service applies any schema change. No manual pull; production tracks the latest release tag. Pushing the tag is the human gate that deploys.
 
 ---
