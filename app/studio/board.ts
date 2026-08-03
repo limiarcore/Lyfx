@@ -10,6 +10,8 @@ import {
   migrateBoard,
   assembleBoard,
   isLocalColumn,
+  gitOwnedCsNumbers,
+  findOwnershipViolations,
   type KanbanBoard,
   type KanbanCard,
   type KanbanChecklistItem,
@@ -169,6 +171,22 @@ export async function getKanbanBoard(): Promise<KanbanBoard> {
 
 export async function saveKanbanBoard(board: KanbanBoard): Promise<{ ok: boolean }> {
   await requireAdmin();
+
+  // CS-76 phase C: enforce ownership on the server, not just in the UI. The
+  // authoritative git state is re-read here (cached, so this is usually free)
+  // and any card claiming a local column while GitHub owns it is refused —
+  // a stale tab or replayed action can't overwrite an annotation satellite.
+  const [ghBoard, openPRs] = await Promise.all([fetchGitHubBoard(), fetchOpenPRs()]);
+  const gitBoard = ghBoard ?? (await readGitBoard());
+  const owned = gitOwnedCsNumbers(gitBoard, openPRs ?? []);
+  const violations = findOwnershipViolations(board.cards, owned);
+  if (violations.length > 0) {
+    throw new Error(
+      `Estes cards pertencem ao Git e não podem ser editados aqui: ${violations.join(", ")}. ` +
+        `Recarregue o roadmap para ver o estado atual.`
+    );
+  }
+
   // Only the local layer is writable from the Studio; the git `done` archive is
   // authoritative and is never rewritten from the UI.
   await saveLocalCards(board.cards);

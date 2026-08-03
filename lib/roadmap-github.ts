@@ -12,9 +12,9 @@
  *    they fail on a private repo and the fallback kicks in.
  */
 
-import { migrateBoard, resolveCsNumber, type KanbanBoard, type OpenPRRef } from "@/lib/kanban";
+import { migrateBoard, resolveCsNumber, GITHUB_REPO_SLUG, type KanbanBoard, type OpenPRRef } from "@/lib/kanban";
 
-const REPO = process.env.GITHUB_REPO ?? "RudneyForti/Lyfx";
+const REPO = process.env.GITHUB_REPO ?? GITHUB_REPO_SLUG;
 const API = "https://api.github.com";
 const CACHE_TTL_MS = 60_000;
 // Failures are cached too (shorter): otherwise every Studio load would pay
