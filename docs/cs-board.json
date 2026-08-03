@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "lastUpdated": "2026-07-20T03:05:58.055Z",
+  "lastUpdated": "2026-08-03T00:54:23.477Z",
   "columns": [
     {
       "id": "backlog",
@@ -1200,6 +1200,23 @@
       "checklist": [],
       "comments": [],
       "prNumber": 37
+    },
+    {
+      "id": "cs-77",
+      "columnId": "done",
+      "csNumber": "CS-77",
+      "title": "close the release batch automatically on tag (CS-77)",
+      "description": "",
+      "labels": [],
+      "version": "",
+      "commitHash": "bb8fe1e",
+      "completedAt": "2026-08-03T00:54:23.472Z",
+      "order": 9999,
+      "startedAt": null,
+      "dueAt": null,
+      "checklist": [],
+      "comments": [],
+      "prNumber": 40
     }
   ]
 }
