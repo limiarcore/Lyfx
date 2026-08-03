@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "lastUpdated": "2026-08-03T00:54:23.477Z",
+  "lastUpdated": "2026-08-03T00:55:22.386Z",
   "columns": [
     {
       "id": "backlog",
@@ -788,7 +788,7 @@
         "ux",
         "segurança"
       ],
-      "version": null,
+      "version": "1.16.0",
       "commitHash": "fd57b66",
       "completedAt": "2026-07-19T13:01:51.330Z",
       "order": 7
@@ -1132,7 +1132,7 @@
         "ux",
         "feature"
       ],
-      "version": "",
+      "version": "1.16.0",
       "commitHash": "c96abe8",
       "completedAt": "2026-07-08T12:22:34.265Z",
       "order": 1011
@@ -1148,7 +1148,7 @@
         "ux",
         "feature"
       ],
-      "version": "",
+      "version": "1.16.0",
       "commitHash": "a201ccf",
       "completedAt": "2026-07-19T13:01:51.335Z",
       "order": 2000
@@ -1164,7 +1164,7 @@
         "ci",
         "studio"
       ],
-      "version": "",
+      "version": "1.16.0",
       "commitHash": "ede1065",
       "completedAt": "2026-07-19T19:03:05.058Z",
       "order": 2100
@@ -1179,7 +1179,7 @@
         "studio",
         "ux"
       ],
-      "version": "",
+      "version": "1.16.0",
       "commitHash": "869b70f",
       "completedAt": "2026-07-19T23:47:19.596Z",
       "order": 2200
@@ -1191,7 +1191,7 @@
       "title": "GitHub as roadmap source — Revisão column + PR refs (CS-76 phase B)",
       "description": "",
       "labels": [],
-      "version": "",
+      "version": "1.16.0",
       "commitHash": "b976491",
       "completedAt": "2026-07-20T03:05:58.055Z",
       "order": 9999,
