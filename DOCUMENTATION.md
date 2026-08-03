@@ -1,5 +1,5 @@
 ﻿# Lyfx — Documentação Técnica
-> Life Fixed · v1.14.1 · Julho 2026 · [Política de versionamento → VERSIONING.md](./VERSIONING.md)
+> Life Fixed · v1.16.0 · Agosto 2026 · [Política de versionamento → VERSIONING.md](./VERSIONING.md)
 
 > [Read in English](./DOCUMENTATION.en.md)
 
@@ -569,6 +569,14 @@ USER
  ├── SESSION  (sessões com estado no banco — CS-34)
  │
  └── AUDIT_LOG + LOGIN_ATTEMPT  (trilha de segurança — CS-35 / CS-32)
+
+ENTIDADES GLOBAIS (sem userId — configuração e operação da plataforma)
+ │
+ ├── APP_CONFIG   (chave/valor global gerido pelo Studio)
+ │
+ └── ROADMAP_CARD (camada local do roadmap — CS-76; csNumber unique)
+        └── só cards pré-PR (backlog/blocked/in-progress); a partir da PR
+            o GitHub é dono e o card fica travado
 ```
 
 ---
@@ -1740,7 +1748,7 @@ lyfx/
 │   │   ├── config.ts             # getAppConfig, setAppConfig, saveAdminNotes
 │   │   ├── notifications.ts      # Envio de notificações por plano/usuário
 │   │   ├── events.ts             # getAdminSecurityLog (Audit Log multi-usuário)
-│   │   ├── board.ts              # Roadmap/backlog interno
+│   │   ├── board.ts              # Roadmap dual-source (Postgres + GitHub)
 │   │   └── system-info.ts        # Métricas de sistema (RAM, CPU, versão, DB)
 │   ├── error.tsx                 # Error boundary global
 │   ├── not-found.tsx             # Página 404 customizada
@@ -1916,7 +1924,7 @@ Refatorado em v1.14.1 para eliminar o "god-module" único: `actions.ts` virou um
 | `config.ts` | `getAppConfig`, `setAppConfig`, `saveAdminNotes`. |
 | `notifications.ts` | Envio de notificações manuais por plano/usuário com histórico de broadcasts. |
 | `events.ts` | `getAdminSecurityLog(filters?)` — Audit Log multi-usuário para a aba Segurança. |
-| `board.ts` | Roadmap/backlog interno do Studio. |
+| `board.ts` | Roadmap do Studio — monta o board de duas fontes: camada local no PostgreSQL (`RoadmapCard`) e estado do git lido do GitHub; recusa escrita em card que o git possui (CS-76). |
 | `system-info.ts` | Métricas de sistema para a aba Painel (RAM, heap, CPU, espaço em disco, versão de branch git). |
 
 #### `app/api/`
@@ -2448,8 +2456,8 @@ npm run docker:up
 - **CS-57** — i18n de toda a aplicação (pt-BR / en-US / es-ES)
 - **Deploy em produção**: PostgreSQL + domínio próprio → v2.0.0
 
-> **Entregue em v1.14.0/v1.15.0:** CS-20 (Kanban de Change Specs no Studio) e sua evolução CS-59 (Kanban v2 — checklists, datas, comentários com log de atividade, agrupamento por release e filtro por label).
+> **Entregue em v1.14.0/v1.15.0/v1.16.0:** CS-20 (Kanban de Change Specs no Studio), CS-59 (Kanban v2 — checklists, datas, comentários com log de atividade, agrupamento por release e filtro por label) e CS-76 (roadmap de fonte dupla — planejamento no PostgreSQL, colunas do git lidas ao vivo do GitHub, coluna Revisão e trava server-side).
 
 ---
 
-*Última atualização: 07/06/2026. Versão atual: 1.11.2.*
+*Última atualização: 03/08/2026. Versão atual: 1.16.0.*

@@ -1,7 +1,7 @@
 # Lyfx — Guia Completo de Funcionalidades
 > [Read in English](./FEATURES.en.md)
 > Documento de referência para analistas financeiros, gestores de produto e material de capacitação
-> Versão 1.14.1 · Julho 2026
+> Versão 1.16.0 · Agosto 2026
 
 ---
 
@@ -223,6 +223,8 @@ Exibe campos de e-mail e senha, com opção "Lembrar de mim" e link "Esqueci min
 **Modal "Esqueci minha senha"**: ao clicar no link, abre um modal explicando que o Lyfx não envia e-mails de recuperação. A orientação é acessar o perfil para redefinir a senha, ou contatar o administrador que pode redefinir via Studio.
 
 **Feedback visual de sucesso**: após login bem-sucedido, o botão muda para verde com ícone de confirmação antes de redirecionar.
+
+**Sessão expirada (CS-49)**: quando a sessão vence enquanto o Lyfx está aberto, a próxima ação leva o usuário de volta à tela de login, em vez de exibir uma tela de erro. Ao entrar novamente, ele retorna à página em que estava — sem perder o contexto do que fazia.
 
 **Acesso ao Studio**: link discreto na parte inferior da tela de login ("Acessar Studio"), para que o administrador acesse o painel sem precisar usar a conta normal.
 
@@ -1118,23 +1120,34 @@ Histórico consolidado de eventos de segurança de **todos os usuários** da pla
 - **Filtro por tipo de evento**: permite filtrar apenas eventos de uma categoria (ex: somente falhas de login)
 - Cada evento exibe: tipo com ícone colorido, descrição, nome do usuário, e-mail, IP de origem e momento do evento
 
-#### Aba Roadmap (CS-20)
+#### Aba Roadmap (CS-20 · CS-76)
 
 Quadro Kanban de gestão das Change Specs (CSs) do projeto. Funciona como um board estilo Trello dentro do próprio Studio, permitindo acompanhar o ciclo de vida de cada funcionalidade.
 
-**4 colunas fixas:**
+**5 colunas:**
 - **Backlog** — funcionalidades planejadas, ainda não iniciadas
 - **Em andamento** — trabalho em progresso na sessão atual
 - **Bloqueado** — aguardando dependência externa (domínio, chaves de API, documento, etc.)
+- **Revisão** — o trabalho já virou uma Pull Request e está aguardando revisão
 - **Concluídas** — histórico completo de tudo que foi entregue
 
-**Funcionalidades do board:**
-- **Drag-and-drop**: arraste um card entre colunas para atualizar o status
-- **Modal de detalhes**: clique em qualquer card para abrir o editor completo com título, descrição/visão da CS, labels, versão em que foi entregue, commit hash e data de conclusão
-- **Ordenação por coluna**: cada coluna tem um toggle para ordenar por mais nova ou mais antiga — a coluna Concluídas ordena por `completedAt`
-- **Adicionar card**: formulário inline no topo de cada coluna
+**De onde vem cada card — e por que alguns não podem ser editados**
 
-**Persistência**: os dados ficam em `docs/cs-board.json` dentro do repositório — sobrevive a resets do banco de dados e segue o versionamento Git naturalmente.
+O quadro tem duas fontes, e a regra que separa as duas é simples: **enquanto o trabalho é só planejamento, ele é seu; a partir do momento em que vira uma Pull Request, quem manda é o Git.**
+
+- **Cards azuis (`local`)** — Backlog, Bloqueado e Em andamento. Ficam no banco de dados e são livremente editáveis: você planeja, escreve, arrasta, reordena. Nada disso gera commit.
+- **Cards verdes (`github`)** — Revisão e Concluídas. São lidos direto do GitHub e ficam **travados**. Não é uma trava de tela: o servidor recusa qualquer tentativa de alterá-los. O motivo é que esses cards são o registro do que realmente aconteceu no código — se pudessem ser editados à mão, o quadro voltaria a divergir da realidade.
+
+Os cards se movem sozinhos entre as duas metades: abrir a Pull Request leva o card para **Revisão**, e o merge leva para **Concluídas**, já com o commit e o link `#PR` para consultar a discussão. Anotações feitas durante o planejamento (checklist, comentários) continuam visíveis no card depois de concluído, apenas em modo leitura.
+
+**Funcionalidades do board:**
+- **Drag-and-drop**: arraste um card entre as colunas de planejamento para atualizar o status
+- **Modal de detalhes**: clique em qualquer card para abrir o editor completo com título, descrição/visão da CS, labels, checklist, datas, comentários, versão entregue e commit
+- **Grupo "Em aberto"**: no topo das Concluídas, reúne o que já foi mergeado mas ainda não foi lançado numa versão — é a prévia do próximo release
+- **Filtro por label** e **ordenação por coluna** (mais novas / mais antigas)
+- **Modo assistido**: deixa o quadro somente leitura, para consultar sem risco de mover algo por engano. Destravar exige uma confirmação explícita.
+
+**Se o GitHub estiver fora do ar**: o quadro continua abrindo, usando a última cópia salva no repositório, e exibe um aviso de que a informação pode estar desatualizada.
 
 #### Aba Notas
 

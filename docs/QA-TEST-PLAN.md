@@ -1,8 +1,8 @@
-# Lyfx — Plano de Testes v1.14.0
+# Lyfx — Plano de Testes v1.16.0
 
-> Casos de teste executáveis · Atualizado em 08/06/2026
+> Casos de teste executáveis · Atualizado em 03/08/2026
 > Baseado em análise do Agent Smith (QA Specialist) · Myers · WAHH · Hendrickson · Kaner
-> Cobertura completa: v1.5.0 → v1.14.0 · Inclui CS-17 (Reembolso Especial), CS-18/CS-19 (Notificações), Studio G2, CS-25 (Feriados), CS-31 (Segurança), CS-32 (Rate Limiting), CS-33 (Política de Senha), CS-34 (Sessões com estado), CS-35 (Audit Log), CS-36 (OAuth Google + Microsoft), CS-37a (2FA TOTP), CS-20 (Kanban Roadmap)
+> Cobertura completa: v1.5.0 → v1.16.0 · Inclui CS-17 (Reembolso Especial), CS-18/CS-19 (Notificações), Studio G2, CS-25 (Feriados), CS-31 (Segurança), CS-32 (Rate Limiting), CS-33 (Política de Senha), CS-34 (Sessões com estado), CS-35 (Audit Log), CS-36 (OAuth Google + Microsoft), CS-37a (2FA TOTP), CS-20/CS-59/CS-76 (Roadmap de fonte dupla), CS-49 (Sessão expirada)
 
 **Como usar este arquivo:**
 - Cada caso é autossuficiente: pré-condições + passos + resultado esperado preciso
@@ -2551,6 +2551,59 @@
 **Prioridade:** MÉDIO
 **Passos:** Clicar em um ou mais chips de label no header do board; depois "limpar filtro".
 **Resultado esperado:** Board mostra apenas cards que têm pelo menos uma das labels ativas (OR); limpar restaura todos.
+
+### KB-08 — Modo assistido (somente leitura) — CS-72
+**Prioridade:** ALTO
+**Passos:** Com o modo assistido ativo, tentar arrastar um card, abrir um card e editá-lo, e localizar o botão de adicionar. Depois desativar o modo.
+**Resultado esperado:** Com o modo ativo: cards não arrastam, o modal abre com todos os campos desabilitados e não há botão de adicionar em nenhuma coluna. Desativar exige confirmação explícita (alerta de que as mudanças podem divergir do fluxo automatizado); ativar não pede confirmação. A escolha sobrevive ao reload.
+
+---
+
+## 24.2 Studio — Roadmap de fonte dupla (CS-76)
+
+### RM-01 — Origem dos cards e a fronteira de edição
+**Prioridade:** CRÍTICO
+**Passos:** Com o modo assistido desligado, observar as etiquetas de origem em cada coluna. Tentar arrastar um card de Concluídas ou de Revisão; abrir um deles.
+**Resultado esperado:** Backlog/Bloqueado/Em andamento exibem etiqueta azul `local`; Revisão e Concluídas exibem etiqueta verde `github`. Cards verdes não arrastam (`draggable=false`) e abrem em modo leitura, **mesmo com o modo assistido desligado**. Botão de adicionar existe apenas nas três colunas locais.
+
+### RM-02 — Persistência do planejamento no banco
+**Prioridade:** CRÍTICO
+**Passos:** Criar um card no Backlog informando número CS e título. Recarregar a página. Editar o card, recarregar de novo. Excluí-lo.
+**Resultado esperado:** O card persiste entre reloads (está no PostgreSQL, não no arquivo do repositório). Nenhuma alteração no `docs/cs-board.json` — `git status` permanece limpo. A criação sem número CS é recusada, e um CS duplicado também.
+
+### RM-03 — Trava aplicada no servidor
+**Prioridade:** CRÍTICO
+**Passos:** Simular uma aba desatualizada: abrir o roadmap em duas abas, mergear (ou fechar) a PR de um card que está em Revisão e, na aba antiga — que ainda mostra o card como editável — provocar um salvamento.
+**Resultado esperado:** O servidor **recusa** a gravação inteira e a tela exibe o aviso "Estes cards pertencem ao Git e não podem ser editados aqui: CS-NN", com ação de recarregar. Nada é gravado parcialmente. Após recarregar, o card aparece em Concluídas.
+
+### RM-04 — Coluna Revisão projetada das PRs abertas
+**Prioridade:** ALTO
+**Passos:** Abrir uma Pull Request cujo título ou branch carregue o número da CS. Recarregar o roadmap (aguardar até 60s pelo cache).
+**Resultado esperado:** O card sai de Em andamento e aparece em **Revisão**, travado, com o chip `#PR` linkando para a Pull Request. Sem PRs abertas, a coluna exibe "Nenhuma PR aberta".
+
+### RM-05 — Promoção no merge e preservação das anotações
+**Prioridade:** ALTO
+**Passos:** Mergear a PR do caso anterior. Acompanhar a Action `roadmap-sync` e recarregar o roadmap.
+**Resultado esperado:** O card é movido para Concluídas automaticamente, com commit e `#PR` estampados, e cai no grupo **"Em aberto"** (sem versão) até a próxima tag. Se a CS existia apenas no planejamento, o card é **criado** no board do git. Checklist e comentários escritos durante o planejamento continuam visíveis no card concluído, em modo leitura.
+
+### RM-06 — Degradação com o GitHub indisponível
+**Prioridade:** MÉDIO
+**Passos:** Bloquear o acesso a `api.github.com` (rede offline ou host inválido em `GITHUB_REPO`) e abrir o roadmap.
+**Resultado esperado:** O board **abre normalmente** usando o `docs/cs-board.json` do repositório e exibe o aviso âmbar "offline — cópia local, pode estar defasada". As colunas locais seguem funcionando. Não há tela de erro nem 500.
+
+### RM-07 — Grupo "Em aberto" no topo das Concluídas
+**Prioridade:** MÉDIO
+**Passos:** Observar a coluna Concluídas com cards mergeados e ainda não lançados.
+**Resultado esperado:** O grupo "Em aberto" (destaque âmbar, marcado como "não lançado") aparece **acima** das releases já lançadas, expandido por padrão; as versões tagueadas vêm abaixo, da mais nova para a mais antiga.
+
+---
+
+## 24.3 Autenticação — Sessão expirada (CS-49)
+
+### SE-01 — Sessão vencida redireciona para o login
+**Prioridade:** ALTO
+**Passos:** Autenticar no app, expirar a sessão (revogar em Perfil → Sessões ativas, ou aguardar o vencimento) e executar uma ação que exija autenticação — navegar para o Dashboard e salvar uma transação.
+**Resultado esperado:** O usuário é levado à tela de login, **sem** tela de erro ou stack trace. Após autenticar novamente, retorna à rota em que estava. Um `next` apontando para host externo é ignorado (proteção contra open redirect) e o destino cai em `/`.
 
 ---
 
