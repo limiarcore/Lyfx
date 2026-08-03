@@ -175,7 +175,7 @@ Run in this order before tagging. No step is optional.
 6. **`docs/FEATURES.md`** — affected features (non-technical language)
 7. **`docs/QA-TEST-PLAN.md`** — required if the batch includes a new feature
 8. **`docs/DOC-INDEX.md`** — required on every release
-9. **Commit the bump via PR**, merge it, then tag the merged commit and push the tag:
+9. **Commit the bump via PR**, merge it, then tag the merged commit and push the tag. The tag push both deploys (step 10) and closes the roadmap batch — `release-sync.yml` stamps the version on the cards the tag contains:
 
 ```bash
 git fetch origin --tags
